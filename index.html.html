@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-JEJARING — Dashboard per Wilayah &amp; Database Pembinaan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Header Navigasi -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-2xs">
+          <i data-lucide="hospital" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">
+              SIM-JEJARING Fasyankes &amp; Pembinaan
+            </h1>
+            <span id="role-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+              <i data-lucide="user" class="w-3 h-3"></i>
+              <span>User</span>
+            </span>
+          </div>
+          <p id="sync-status-label" class="text-xs text-slate-500 truncate">
+            Status Drive: Belum terhubung ke Apps Script
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="role-btn" onclick="openLoginModal()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          <span id="role-btn-text">Login Admin</span>
+        </button>
+
+        <!-- Fitur khusus ADMIN -->
+        <div id="admin-header-actions" class="hidden items-center gap-2">
+          <button type="button" onclick="openConfigModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition cursor-pointer">
+            <i data-lucide="link" class="w-4 h-4"></i>
+            <span id="conn-btn-text" class="hidden sm:inline">Hubungkan Sheet</span>
+          </button>
+
+          <button type="button" onclick="loadFromSpreadsheet()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition cursor-pointer"
+            title="Muat ulang data dari Google Spreadsheet">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span class="hidden md:inline">Sync</span>
+          </button>
+
+          <button type="button" onclick="triggerImportExcel()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            <span class="hidden lg:inline">Import</span>
+          </button>
+          <input type="file" id="excel-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImportExcel(event)" />
+
+          <button type="button" onclick="exportToExcel()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span class="hidden lg:inline">Export</span>
+          </button>
+
+          <a id="open-sheet-btn" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 transition">
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+            <span>Buka Sheet</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Menu Utama: Dashboard per Wilayah & Database -->
+    <nav aria-label="Menu Utama"
+      class="bg-white rounded-2xl border border-slate-200 p-2 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2" role="tablist">
+        <button type="button" id="nav-btn-dashboard" role="tab" aria-selected="true" onclick="switchMainMenu('dashboard')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-teal-700 text-white shadow-2xs transition cursor-pointer">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>Dashboard per Wilayah</span>
+        </button>
+
+        <button type="button" id="nav-btn-database" role="tab" aria-selected="false" onclick="switchMainMenu('database')"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>Database</span>
+          <span id="nav-badge-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">0</span>
+        </button>
+      </div>
+
+      <div id="access-note" class="text-xs text-slate-500 px-3">
+        Akses saat ini: <strong>User</strong> (dapat Edit &amp; Riwayat; Hapus khusus Admin)
+      </div>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- FITUR MONITORING CAPAIAN JEJARING & REKAP KUNJUNGAN TAHUNAN            -->
+    <!-- ===================================================================== -->
+    <section id="monitoring-capaian-section" aria-label="Monitoring Capaian Jejaring"
+      class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center shrink-0">
+            <i data-lucide="target" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Monitoring Capaian Jejaring
+            </h2>
+            <p class="text-xs text-slate-500">
+              Capaian dihitung dari jumlah faskes unik yang memiliki Riwayat Kunjungan Pembinaan pada tahun terpilih (tidak menambah jumlah faskes di database).
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label for="capaian-tahun-select" class="text-xs font-bold text-slate-700">Tahun:</label>
+            <select id="capaian-tahun-select" onchange="renderCapaianMonitoring()"
+              class="px-3 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600">
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="target-faskes-input" class="text-xs font-bold text-slate-700">Jumlah Target Faskes:</label>
+            <input type="number" id="target-faskes-input" min="0" step="1" oninput="handleTargetFaskesChange(this.value)"
+              placeholder="0"
+              class="w-28 px-3 py-2 text-xs sm:text-sm font-bold text-right text-indigo-900 bg-indigo-50/60 border border-indigo-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Capaian Kunjungan (<span id="capaian-year-label">2026</span>)</span>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="capaian-tercapai-count" class="text-2xl font-extrabold text-teal-700">0</span>
+            <span class="text-xs font-semibold text-slate-500">Faskes / <strong id="capaian-target-label">0</strong> target</span>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200/80">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Persentase Capaian</span>
+          <div class="flex items-baseline justify-between gap-2 mt-1">
+            <span id="capaian-persen-label" class="text-2xl font-extrabold text-indigo-700">0%</span>
+            <span id="capaian-sisa-label" class="text-xs font-semibold text-slate-600">Sisa target: 0</span>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>Progress Capaian Tahunan</span>
+            <span id="capaian-bar-text">0%</span>
+          </div>
+          <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+            <div id="capaian-progress-bar" class="h-3 bg-teal-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rekap Faskes yang Sudah Dikunjungi di Tahun Terpilih -->
+      <div class="pt-2 border-t border-slate-100 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-700"></i>
+            <span>Rekap Faskes Sudah Dikunjungi Tahun <span id="rekap-year-title">2026</span> (<span id="rekap-visited-count">0</span> Faskes)</span>
+          </h3>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <th class="py-2.5 px-3 text-center w-12">No</th>
+                <th class="py-2.5 px-3">Nama Fasilitas Kesehatan</th>
+                <th class="py-2.5 px-3">Kelurahan / Wilayah</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Tanggal Kunjungan (Tahun Terpilih)</th>
+                <th class="py-2.5 px-3 text-center">Jml Kunjungan</th>
+                <th class="py-2.5 px-3 text-center">Riwayat</th>
+              </tr>
+            </thead>
+            <tbody id="rekap-visited-body" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MENU 1: DASHBOARD FASKES PER WILAYAH                                  -->
+    <!-- ===================================================================== -->
+    <section id="menu-dashboard" class="space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Fasyankes (Database)</p>
+          <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Aktif</p>
+          <p id="kpi-aktif" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Tidak Aktif (Tutup)</p>
+          <p id="kpi-tutup" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Belum Dikunjungi</p>
+          <p id="kpi-belum" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 flex items-center justify-center shrink-0">
+              <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                Dashboard Faskes per Wilayah
+              </h2>
+              <p class="text-xs text-slate-500">
+                Pilih wilayah pada dropdown atau klik salah satu kartu wilayah di bawah untuk langsung melihat &amp; memfilter data di menu Database.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="dashboard-wilayah-select" class="text-xs font-bold text-slate-700">
+              Pilih Wilayah:
+            </label>
+            <select id="dashboard-wilayah-select" onchange="onDashboardWilayahChange(this.value)"
+              class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="ALL">Semua Wilayah</option>
+            </select>
+            <button type="button" onclick="openDatabaseWithWilayah(document.getElementById('dashboard-wilayah-select').value)"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-700 text-white hover:bg-teal-800 transition cursor-pointer">
+              <span>Lihat di Database</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="selected-wilayah-summary" class="rounded-xl bg-slate-50 border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Wilayah Terpilih</span>
+            <h3 id="summary-wilayah-title" class="text-base font-extrabold text-slate-900 mt-0.5">Semua Wilayah</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-800">
+              Total: <strong id="summary-w-total">0</strong>
+            </span>
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800">
+              Aktif: <strong id="summary-w-aktif">0</strong>
+            </span>
+            <span class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 font-semibold text-rose-800">
+              Tidak Aktif: <strong id="summary-w-tutup">0</strong>
+            </span>
+            <span class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 font-semibold text-amber-800">
+              Belum Dikunjungi: <strong id="summary-w-belum">0</strong>
+            </span>
+          </div>
+        </div>
+
+        <div id="wilayah-cards-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MENU 2: DATABASE (10 DATA / HALAMAN, FILTER WILAYAH & STATUS)        -->
+    <!-- ===================================================================== -->
+    <section id="menu-database" class="hidden space-y-6">
+
+      <!-- Form Input / Edit Data Jejaring -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+          <div>
+            <h2 id="form-heading" class="text-base font-bold text-slate-900">Tambah / Edit Data Jejaring Fasyankes</h2>
+            <p class="text-xs text-slate-500">Data tersimpan otomatis ke Google Spreadsheet di Google Drive.</p>
+          </div>
+          <button type="button" onclick="resetForm()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset Form</span>
+          </button>
+        </div>
+
+        <form id="jejaring-form" onsubmit="handleSaveRecord(event)" class="space-y-4">
+          <input type="hidden" id="ID_DATA" />
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">1. Fasilitas Kesehatan yang Dilakukan Binwasdal *</label>
+              <input type="text" id="col_jenis_binwasdal" list="list-jenis-faskes" required placeholder="Contoh: Klinik Pratama / TPMD / Apotek"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+              <datalist id="list-jenis-faskes">
+                <option value="Klinik Pratama"></option>
+                <option value="Klinik Utama"></option>
+                <option value="Tempat Praktik Mandiri Dokter (TPMD)"></option>
+                <option value="Tempat Praktik Mandiri Dokter Gigi (TPMDG)"></option>
+                <option value="Tempat Praktik Mandiri Bidan (TPMB)"></option>
+                <option value="Praktik Mandiri Perawat"></option>
+                <option value="Praktik Mandiri Fisioterapi / Akupunktur"></option>
+                <option value="Apotek"></option>
+                <option value="Toko Obat"></option>
+                <option value="Laboratorium Medis / Optik"></option>
+              </datalist>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">2. Bulan Masuk</label>
+              <select id="col_bulan_masuk"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="">-- Pilih Bulan --</option>
+                <option value="Januari">Januari</option>
+                <option value="Februari">Februari</option>
+                <option value="Maret">Maret</option>
+                <option value="April">April</option>
+                <option value="Mei">Mei</option>
+                <option value="Juni">Juni</option>
+                <option value="Juli">Juli</option>
+                <option value="Agustus">Agustus</option>
+                <option value="September">September</option>
+                <option value="Oktober">Oktober</option>
+                <option value="November">November</option>
+                <option value="Desember">Desember</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">3. Status Kunjungan (Aktif / Tutup / Belum Kunjungan) *</label>
+              <select id="col_status_kunjungan" required
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="AKTIF">AKTIF</option>
+                <option value="TUTUP">TUTUP (Tidak Aktif)</option>
+                <option value="BELUM DILAKUKAN KUNJUNGAN">BELUM DILAKUKAN KUNJUNGAN</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">4. Tanggal Binwasdal</label>
+              <input type="date" id="col_tgl_binwasdal_1"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">5. Nama Fasilitas Kesehatan *</label>
+              <input type="text" id="col_nama_faskes" required placeholder="Nama klinik / praktik mandiri / apotek"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">6. Penanggung Jawab / Kepala</label>
+              <input type="text" id="col_pj" placeholder="Nama lengkap &amp; gelar penanggung jawab"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">7. Alamat</label>
+              <input type="text" id="col_alamat" placeholder="Alamat lengkap lokasi fasyankes"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">8. Kecamatan</label>
+              <input type="text" id="col_kecamatan" value="Jatinegara" placeholder="Kecamatan"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">9. Kelurahan / Wilayah</label>
+              <input type="text" id="col_kelurahan" list="list-kelurahan-jatinegara" placeholder="Kelurahan / Wilayah"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+              <datalist id="list-kelurahan-jatinegara">
+                <option value="Kampung Melayu"></option>
+                <option value="Cipinang Cempedak"></option>
+                <option value="Rawa Bunga"></option>
+                <option value="Cipinang Besar Utara"></option>
+                <option value="Cipinang Muara"></option>
+              </datalist>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">10. Telp/HP</label>
+              <input type="text" id="col_telp" placeholder="08xxxxxxxxxx / (021) xxxxxxx"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">11. No. Izin</label>
+              <input type="text" id="col_no_izin" placeholder="Nomor SIP / SIO / Izin Operasional"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">12. Izin Berlaku s.d.</label>
+              <input type="date" id="col_izin_berlaku"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">13. Tanggal Binwasdal (Pemeriksaan)</label>
+              <input type="date" id="col_tgl_binwasdal_2"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">14. Hasil Pemeriksaan</label>
+            <textarea id="col_hasil_pemeriksaan" rows="2" placeholder="Catatan temuan lapangan, kelengkapan administrasi/SIP, tindak lanjut pembinaan..."
+              class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+          </div>
+
+          <div class="pt-1 flex justify-end">
+            <button type="submit"
+              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-teal-700 text-white hover:bg-teal-800 shadow-sm transition cursor-pointer">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span id="submit-btn-text">Simpan &amp; Auto-Save ke Spreadsheet</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Tabel Database (10 Data / Halaman) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Database Jejaring Fasyankes (10 Data / Halaman)</h2>
+            <p class="text-xs text-slate-500">
+              Menampilkan <strong id="count-page-range">0</strong> dari <strong id="count-visible">0</strong> data terfilter (Total keseluruhan faskes di database: <strong id="count-total">0</strong>).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="filter-search" oninput="onDatabaseFilterChange()" placeholder="Cari faskes, PJ, no. izin..."
+                class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+
+            <select id="filter-wilayah" onchange="onDatabaseFilterChange()"
+              class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="ALL">Semua Wilayah</option>
+            </select>
+
+            <select id="filter-status" onchange="onDatabaseFilterChange()"
+              class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="ALL">Semua Status</option>
+              <option value="AKTIF">Aktif</option>
+              <option value="TIDAK_AKTIF">Tidak Aktif (Tutup)</option>
+              <option value="BELUM_DIKUNJUNGI">Belum Dikunjungi</option>
+            </select>
+
+            <button type="button" onclick="resetDatabaseFilters()"
+              class="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+              Reset Filter
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse min-w-[2120px]">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <th class="py-3 px-3 text-center w-12">No</th>
+                <th class="py-3 px-3 min-w-[190px]">FASILITAS KESEHATAN YANG DILAKUKAN BINWASDAL</th>
+                <th class="py-3 px-3 min-w-[115px]">BULAN MASUK</th>
+                <th class="py-3 px-3 min-w-[175px]">AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN</th>
+                <th class="py-3 px-3 min-w-[130px]">TANGGAL BINWASDAL</th>
+                <th class="py-3 px-3 min-w-[210px]">NAMA FASILITAS KESEHATAN</th>
+                <th class="py-3 px-3 min-w-[180px]">PENANGGUNG JAWAB / KEPALA</th>
+                <th class="py-3 px-3 min-w-[210px]">ALAMAT</th>
+                <th class="py-3 px-3 min-w-[125px]">KECAMATAN</th>
+                <th class="py-3 px-3 min-w-[135px]">KELURAHAN</th>
+                <th class="py-3 px-3 min-w-[135px]">TELP/HP</th>
+                <th class="py-3 px-3 min-w-[165px]">NO.IZIN</th>
+                <th class="py-3 px-3 min-w-[140px]">IZIN BERLAKU S.D.</th>
+                <th class="py-3 px-3 min-w-[130px]">Tanggal Binwasdal</th>
+                <th class="py-3 px-3 min-w-[240px] bg-teal-50/70 text-teal-900">Hasil pemeriksaan</th>
+                <th class="py-3 px-3 text-center min-w-[210px] sticky right-0 bg-slate-100 border-l border-slate-200">
+                  Riwayat &amp; Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+
+        <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div id="pagination-info" class="font-medium text-slate-600">Halaman 1 dari 1</div>
+          <div id="pagination-buttons" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Login Admin / User -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Pilih Akses / Login Penanggung Jawab</h3>
+          <p class="text-xs text-slate-500 mt-0.5">User tanpa login (hanya Edit). Admin pakai password untuk Edit &amp; Hapus.</p>
+        </div>
+        <button type="button" onclick="closeLoginModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="loginAsUser()"
+          class="p-3 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/50 text-left transition cursor-pointer">
+          <div class="text-xs font-extrabold text-slate-900">Masuk sebagai User</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Tanpa password • Fitur Edit</div>
+        </button>
+
+        <button type="button" onclick="focusAdminPassword()"
+          class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 text-left transition cursor-pointer">
+          <div class="text-xs font-extrabold text-indigo-900">Penanggung Jawab (Admin)</div>
+          <div class="text-[11px] text-indigo-700 mt-0.5">Butuh password • Edit &amp; Hapus</div>
+        </button>
+      </div>
+
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-3 pt-1 border-t border-slate-100">
+        <div>
+          <label for="admin-password-input" class="block text-xs font-semibold text-slate-700 mb-1">
+            Password Penanggung Jawab / Admin
+          </label>
+          <input type="password" id="admin-password-input" required placeholder="Masukkan password Admin"
+            class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          <p id="login-error-msg" class="hidden text-xs text-rose-600 font-medium mt-1">
+            Password salah. Silakan coba lagi.
+          </p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeLoginModal()"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">
+            Batal
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">
+            Login Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Update Riwayat Kunjungan Pembinaan -->
+  <div id="history-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Riwayat Kunjungan Pembinaan</h3>
+          <p id="history-faskes-subtitle" class="text-xs text-teal-700 font-semibold mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeHistoryModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto custom-scrollbar space-y-5">
+        <form id="history-form" onsubmit="handleAddHistory(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-700">
+            Tambah Kunjungan Pembinaan Baru
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pembinaan *</label>
+              <input type="date" id="hist-tanggal" required
+                class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Update Status Kunjungan</label>
+              <select id="hist-status"
+                class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600">
+                <option value="">-- Pertahankan Status Saat Ini --</option>
+                <option value="AKTIF">AKTIF</option>
+                <option value="TUTUP">TUTUP (Tidak Aktif)</option>
+                <option value="BELUM DILAKUKAN KUNJUNGAN">BELUM DILAKUKAN KUNJUNGAN</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hasil Pembinaan *</label>
+            <textarea id="hist-hasil" rows="3" required placeholder="Tuliskan hasil pembinaan, temuan, tindak lanjut, atau catatan pemeriksaan..."
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-teal-700 text-white hover:bg-teal-800 transition cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Simpan Riwayat &amp; Auto-Save Sheet</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Daftar Riwayat Pembinaan (<span id="history-count">0</span>)
+            </span>
+          </div>
+          <div id="history-list-container" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeHistoryModal()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-200 text-slate-800 hover:bg-slate-300 transition cursor-pointer">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan URL Apps Script -->
+  <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Hubungkan ke Google Apps Script</h3>
+        <button type="button" onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Tempelkan URL Web App dari Google Apps Script Anda (berakhiran <code class="bg-slate-100 px-1 rounded">/exec</code>). Data dan riwayat pembinaan akan otomatis tersimpan ke Google Spreadsheet di Google Drive Anda.
+      </p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">URL Web App (/exec)</label>
+        <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+          class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeConfigModal()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">
+          Batal
+        </button>
+        <button type="button" onclick="saveGasUrl()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-700 text-white hover:bg-teal-800 cursor-pointer">
+          Simpan &amp; Hubungkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toast-text">Tersimpan</span>
+  </div>
+
+  <script>
+    const DEFAULT_GAS_URL = "";
+    const STORAGE_URL_KEY = "sim_jejaring_gas_url_v2";
+    const STORAGE_CACHE_KEY = "sim_jejaring_records_cache_v2";
+    const STORAGE_ROLE_KEY = "sim_jejaring_role_v1";
+    const STORAGE_TARGET_KEY = "sim_jejaring_target_faskes_v1";
+    const ADMIN_PASSWORD = "Jatinegara1@";
+    const PAGE_SIZE = 10;
+
+    const DEFAULT_WILAYAH = [
+      "Kampung Melayu",
+      "Cipinang Cempedak",
+      "Rawa Bunga",
+      "Cipinang Besar Utara",
+      "Cipinang Muara"
+    ];
+
+    const COLS = [
+      "FASILITAS KESEHATAN YANG DILAKUKAN BINWASDAL",
+      "BULAN MASUK",
+      "AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN",
+      "TANGGAL BINWASDAL",
+      "NAMA FASILITAS KESEHATAN",
+      "PENANGGUNG JAWAB / KEPALA",
+      "ALAMAT",
+      "KECAMATAN",
+      "KELURAHAN",
+      "TELP/HP",
+      "NO.IZIN",
+      "IZIN BERLAKU S.D.",
+      "Tanggal Binwasdal",
+      "Hasil pemeriksaan"
+    ];
+
+    let records = [];
+    let currentRole = "USER";
+    let currentMenu = "dashboard";
+    let currentPage = 1;
+    let activeHistoryRecordId = null;
+    let targetFaskesCount = 0;
+
+    function isAdmin() {
+      return currentRole === "ADMIN";
+    }
+
+    function updateRoleUI() {
+      const badge = document.getElementById("role-badge");
+      const btnText = document.getElementById("role-btn-text");
+      const note = document.getElementById("access-note");
+      const adminActions = document.getElementById("admin-header-actions");
+
+      if (isAdmin()) {
+        badge.className = "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0";
+        badge.innerHTML = `<i data-lucide="shield-check" class="w-3 h-3"></i><span>Admin</span>`;
+        btnText.textContent = "Ganti Role (Admin)";
+        note.innerHTML = `Akses saat ini: <strong class="text-indigo-700">Penanggung Jawab / Admin</strong> (akses penuh: Edit, Hapus &amp; Tools Sheet)`;
+        adminActions.classList.remove("hidden");
+        adminActions.classList.add("flex");
+      } else {
+        badge.className = "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0";
+        badge.innerHTML = `<i data-lucide="user" class="w-3 h-3"></i><span>User</span>`;
+        btnText.textContent = "Login Admin";
+        note.innerHTML = `Akses saat ini: <strong>User</strong> (dapat Edit &amp; Riwayat; Hapus &amp; Tools Sheet khusus Admin)`;
+        adminActions.classList.add("hidden");
+        adminActions.classList.remove("flex");
+      }
+      lucide.createIcons();
+    }
+
+    function openLoginModal() {
+      document.getElementById("admin-password-input").value = "";
+      document.getElementById("login-error-msg").classList.add("hidden");
+      document.getElementById("login-modal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeLoginModal() {
+      document.getElementById("login-modal").classList.add("hidden");
+    }
+
+    function focusAdminPassword() {
+      document.getElementById("login-error-msg").classList.add("hidden");
+      document.getElementById("admin-password-input").focus();
+    }
+
+    function loginAsUser() {
+      currentRole = "USER";
+      sessionStorage.setItem(STORAGE_ROLE_KEY, "USER");
+      closeLoginModal();
+      updateRoleUI();
+      renderTable();
+      showToast("Masuk sebagai User (fitur Edit aktif)");
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const pass = document.getElementById("admin-password-input").value;
+      if (pass === ADMIN_PASSWORD) {
+        currentRole = "ADMIN";
+        sessionStorage.setItem(STORAGE_ROLE_KEY, "ADMIN");
+        closeLoginModal();
+        updateRoleUI();
+        renderTable();
+        showToast("Login Admin berhasil");
+      } else {
+        document.getElementById("login-error-msg").classList.remove("hidden");
+      }
+    }
+
+    function extractYear(dateStr) {
+      const m = String(dateStr || "").trim().match(/^(\d{4})/);
+      return m ? m[1] : "";
+    }
+
+    function getUniqueFaskesKey(rec) {
+      const id = String(rec["ID_DATA"] || "").trim();
+      if (id) return id;
+      const nama = String(rec["NAMA FASILITAS KESEHATAN"] || "").trim().toLowerCase();
+      const kel = String(rec["KELURAHAN"] || "").trim().toLowerCase();
+      return `${nama}__${kel}`;
+    }
+
+    function refreshCapaianYearOptions() {
+      const select = document.getElementById("capaian-tahun-select");
+      const currentYear = String(new Date().getFullYear());
+      const years = new Set([currentYear]);
+
+      records.forEach(r => {
+        const hist = normalizeRecordHistory(r);
+        hist.forEach(h => {
+          const y = extractYear(h.tanggal_pembinaan);
+          if (y) years.add(y);
+        });
+      });
+
+      const sortedYears = [...years].sort((a, b) => Number(b) - Number(a));
+      const prevSelected = select.value || currentYear;
+      select.innerHTML = sortedYears
+        .map(y => `<option value="${y}">${y}</option>`)
+        .join("");
+
+      select.value = sortedYears.includes(prevSelected) ? prevSelected : currentYear;
+    }
+
+    function handleTargetFaskesChange(val) {
+      const num = Math.max(0, parseInt(val, 10) || 0);
+      targetFaskesCount = num;
+      localStorage.setItem(STORAGE_TARGET_KEY, String(num));
+      renderCapaianMonitoring();
+    }
+
+    function getVisitedFaskesByYear(selectedYear) {
+      const groupedMap = new Map();
+
+      records.forEach(r => {
+        const hist = normalizeRecordHistory(r);
+        const yearVisits = hist.filter(h => extractYear(h.tanggal_pembinaan) === selectedYear);
+        if (!yearVisits.length) return;
+
+        const key = getUniqueFaskesKey(r);
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, {
+            rec: r,
+            yearVisits: [...yearVisits]
+          });
+        } else {
+          const existing = groupedMap.get(key);
+          const seenVisitIds = new Set(existing.yearVisits.map(v => v.id || `${v.tanggal_pembinaan}__${v.hasil_pembinaan}`));
+          yearVisits.forEach(v => {
+            const vKey = v.id || `${v.tanggal_pembinaan}__${v.hasil_pembinaan}`;
+            if (!seenVisitIds.has(vKey)) {
+              seenVisitIds.add(vKey);
+              existing.yearVisits.push(v);
+            }
+          });
+        }
+      });
+
+      return [...groupedMap.values()];
+    }
+
+    function renderRekapVisitedByYear(visitedItems, selectedYear) {
+      document.getElementById("rekap-year-title").textContent = selectedYear;
+      document.getElementById("rekap-visited-count").textContent = visitedItems.length;
+
+      const tbody = document.getElementById("rekap-visited-body");
+      if (!visitedItems.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-6 px-4 text-center text-slate-400">
+              Belum ada faskes yang tercatat dikunjungi pada tahun ${escapeHtml(selectedYear)}.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = visitedItems.map((item, idx) => {
+        const { rec, yearVisits } = item;
+        const datesText = yearVisits
+          .map(v => v.tanggal_pembinaan)
+          .filter(Boolean)
+          .join(", ");
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-3 text-center text-slate-500 font-medium">${idx + 1}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(rec["NAMA FASILITAS KESEHATAN"])}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(rec["KELURAHAN"] || "-")}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${getStatusBadge(rec["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"])}</td>
+            <td class="py-2.5 px-3 text-slate-700">${escapeHtml(datesText || "-")}</td>
+            <td class="py-2.5 px-3 text-center font-bold text-teal-700">${yearVisits.length}x</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <button type="button" onclick="openHistoryModal('${escapeHtml(rec["ID_DATA"])}')"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition cursor-pointer">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+                <span>Detail</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function renderCapaianMonitoring() {
+      refreshCapaianYearOptions();
+      const selectedYear = document.getElementById("capaian-tahun-select").value || String(new Date().getFullYear());
+      document.getElementById("capaian-year-label").textContent = selectedYear;
+
+      const visitedItems = getVisitedFaskesByYear(selectedYear);
+      const tercapaiCount = visitedItems.length;
+      const target = Math.max(0, Number(targetFaskesCount) || 0);
+      const persenRaw = target > 0 ? (tercapaiCount / target) * 100 : 0;
+      const persenDisplay = target > 0 ? `${persenRaw.toFixed(1).replace(/\.0$/, "")}%` : "0%";
+      const barWidth = target > 0 ? Math.min(100, Math.max(0, persenRaw)) : 0;
+      const sisaTarget = Math.max(0, target - tercapaiCount);
+
+      document.getElementById("capaian-tercapai-count").textContent = tercapaiCount;
+      document.getElementById("capaian-target-label").textContent = target;
+      document.getElementById("capaian-persen-label").textContent = persenDisplay;
+      document.getElementById("capaian-sisa-label").textContent = target > 0
+        ? `Sisa target: ${sisaTarget}`
+        : "Isi jumlah target faskes";
+      document.getElementById("capaian-bar-text").textContent = persenDisplay;
+      document.getElementById("capaian-progress-bar").style.width = `${barWidth}%`;
+
+      renderRekapVisitedByYear(visitedItems, selectedYear);
+    }
+
+    function getGasUrl() {
+      return (localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_GAS_URL || "").trim();
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      document.getElementById("toast-text").textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-white text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2 ${isError ? "bg-rose-700" : "bg-slate-900"}`;
+      el.classList.remove("hidden");
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => el.classList.add("hidden"), 3400);
+    }
+
+    function updateStatusUI(statusText = "", sheetUrl = "") {
+      const url = getGasUrl();
+      const btnText = document.getElementById("conn-btn-text");
+      const label = document.getElementById("sync-status-label");
+      const sheetBtn = document.getElementById("open-sheet-btn");
+
+      if (url) {
+        if (btnText) btnText.textContent = "Sheet Terhubung";
+        label.textContent = statusText || "Auto-Save ke Google Spreadsheet aktif";
+      } else {
+        if (btnText) btnText.textContent = "Hubungkan Sheet";
+        label.textContent = "Status Drive: Belum terhubung ke Apps Script";
+      }
+
+      if (sheetUrl && sheetBtn) {
+        sheetBtn.href = sheetUrl;
+        sheetBtn.classList.remove("hidden");
+      }
+    }
+
+    function switchMainMenu(menu) {
+      currentMenu = menu;
+      const isDash = menu === "dashboard";
+      document.getElementById("menu-dashboard").classList.toggle("hidden", !isDash);
+      document.getElementById("menu-database").classList.toggle("hidden", isDash);
+
+      const btnDash = document.getElementById("nav-btn-dashboard");
+      const btnDb = document.getElementById("nav-btn-database");
+
+      btnDash.className = isDash
+        ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-teal-700 text-white shadow-2xs transition cursor-pointer"
+        : "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer";
+      btnDash.setAttribute("aria-selected", String(isDash));
+
+      btnDb.className = !isDash
+        ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-teal-700 text-white shadow-2xs transition cursor-pointer"
+        : "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer";
+      btnDb.setAttribute("aria-selected", String(!isDash));
+
+      renderCapaianMonitoring();
+      if (!isDash) {
+        renderTable();
+      } else {
+        refreshWilayahUI();
+      }
+      lucide.createIcons();
+    }
+
+    function openConfigModal() {
+      document.getElementById("gas-url-input").value = getGasUrl();
+      document.getElementById("config-modal").classList.remove("hidden");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("config-modal").classList.add("hidden");
+    }
+
+    async function saveGasUrl() {
+      const val = document.getElementById("gas-url-input").value.trim();
+      if (val && !val.startsWith("https://script.google.com/")) {
+        showToast("URL harus diawali https://script.google.com/", true);
+        return;
+      }
+      localStorage.setItem(STORAGE_URL_KEY, val);
+      closeConfigModal();
+      updateStatusUI();
+      if (val) await loadFromSpreadsheet();
+    }
+
+    function saveCache() {
+      localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(records));
+    }
+
+    function normalizeRecordHistory(rec) {
+      if (Array.isArray(rec["RIWAYAT_PEMBINAAN"])) return rec["RIWAYAT_PEMBINAAN"];
+      if (rec["RIWAYAT_PEMBINAAN_JSON"]) {
+        try {
+          const parsed = JSON.parse(rec["RIWAYAT_PEMBINAAN_JSON"]);
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      return [];
+    }
+
+    function resetForm() {
+      document.getElementById("jejaring-form").reset();
+      document.getElementById("ID_DATA").value = "";
+      document.getElementById("col_kecamatan").value = "Jatinegara";
+      document.getElementById("form-heading").textContent = "Tambah / Edit Data Jejaring Fasyankes";
+      document.getElementById("submit-btn-text").textContent = "Simpan & Auto-Save ke Spreadsheet";
+    }
+
+    async function pushSaveToSpreadsheet(record) {
+      const url = getGasUrl();
+      if (!url) {
+        updateStatusUI("Tersimpan di browser (hubungkan URL Apps Script agar masuk ke Drive)");
+        return;
+      }
+      try {
+        updateStatusUI("Menyimpan otomatis ke Google Spreadsheet...");
+        const payloadRec = {
+          ...record,
+          RIWAYAT_PEMBINAAN: normalizeRecordHistory(record),
+          RIWAYAT_PEMBINAAN_JSON: JSON.stringify(normalizeRecordHistory(record))
+        };
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "save", record: payloadRec })
+        });
+        const data = await res.json();
+        if (data.success) {
+          updateStatusUI("Tersimpan otomatis ke Google Spreadsheet", data.spreadsheetUrl);
+          showToast("Otomatis tersimpan ke Google Spreadsheet!");
+        } else {
+          throw new Error(data.message || "Gagal menyimpan");
+        }
+      } catch (err) {
+        updateStatusUI("Gagal auto-save ke Drive (tersimpan di browser)");
+        showToast("Gagal simpan ke Sheet: " + err.message, true);
+      }
+    }
+
+    async function pushDeleteToSpreadsheet(id) {
+      const url = getGasUrl();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "delete", id })
+        });
+        showToast("Data dihapus dari Google Spreadsheet");
+      } catch (err) {
+        showToast("Gagal menghapus di Sheet: " + err.message, true);
+      }
+    }
+
+    async function loadFromSpreadsheet() {
+      const url = getGasUrl();
+      if (!url) {
+        showToast("Masukkan URL Web App Apps Script terlebih dahulu", true);
+        return;
+      }
+      try {
+        updateStatusUI("Memuat data dari Google Spreadsheet...");
+        const res = await fetch(`${url}?action=list`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.records)) {
+          records = data.records.map(r => ({
+            ...r,
+            RIWAYAT_PEMBINAAN: normalizeRecordHistory(r)
+          }));
+          currentPage = 1;
+          saveCache();
+          renderKPI();
+          refreshWilayahUI();
+          renderCapaianMonitoring();
+          renderTable();
+          updateStatusUI(`Terhubung: ${data.spreadsheetName || "Spreadsheet"}`, data.spreadsheetUrl);
+          showToast(`Memuat ${records.length} data dari Spreadsheet`);
+        } else {
+          throw new Error(data.message || "Gagal memuat data");
+        }
+      } catch (err) {
+        updateStatusUI("Gagal memuat data dari Spreadsheet");
+        showToast("Error memuat Sheet: " + err.message, true);
+      }
+    }
+
+    async function handleSaveRecord(e) {
+      e.preventDefault();
+      const existingId = document.getElementById("ID_DATA").value.trim();
+      const existingRec = existingId ? records.find(r => r["ID_DATA"] === existingId) : null;
+
+      const rec = {
+        "ID_DATA": existingId || ("JEJARING-" + Date.now()),
+        "FASILITAS KESEHATAN YANG DILAKUKAN BINWASDAL": document.getElementById("col_jenis_binwasdal").value.trim(),
+        "BULAN MASUK": document.getElementById("col_bulan_masuk").value,
+        "AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN": document.getElementById("col_status_kunjungan").value,
+        "TANGGAL BINWASDAL": document.getElementById("col_tgl_binwasdal_1").value,
+        "NAMA FASILITAS KESEHATAN": document.getElementById("col_nama_faskes").value.trim(),
+        "PENANGGUNG JAWAB / KEPALA": document.getElementById("col_pj").value.trim(),
+        "ALAMAT": document.getElementById("col_alamat").value.trim(),
+        "KECAMATAN": document.getElementById("col_kecamatan").value.trim(),
+        "KELURAHAN": document.getElementById("col_kelurahan").value.trim(),
+        "TELP/HP": document.getElementById("col_telp").value.trim(),
+        "NO.IZIN": document.getElementById("col_no_izin").value.trim(),
+        "IZIN BERLAKU S.D.": document.getElementById("col_izin_berlaku").value,
+        "Tanggal Binwasdal": document.getElementById("col_tgl_binwasdal_2").value,
+        "Hasil pemeriksaan": document.getElementById("col_hasil_pemeriksaan").value.trim(),
+        "RIWAYAT_PEMBINAAN": existingRec ? normalizeRecordHistory(existingRec) : []
+      };
+
+      const idx = records.findIndex(r => r["ID_DATA"] === rec["ID_DATA"]);
+      if (idx >= 0) {
+        records[idx] = rec;
+      } else {
+        records.unshift(rec);
+      }
+
+      currentPage = 1;
+      saveCache();
+      renderKPI();
+      refreshWilayahUI();
+      renderCapaianMonitoring();
+      renderTable();
+      resetForm();
+
+      await pushSaveToSpreadsheet(rec);
+    }
+
+    function editRecord(id) {
+      const rec = records.find(r => r["ID_DATA"] === id);
+      if (!rec) return;
+
+      switchMainMenu("database");
+
+      document.getElementById("ID_DATA").value = rec["ID_DATA"] || "";
+      document.getElementById("col_jenis_binwasdal").value = rec["FASILITAS KESEHATAN YANG DILAKUKAN BINWASDAL"] || "";
+      document.getElementById("col_bulan_masuk").value = rec["BULAN MASUK"] || "";
+      document.getElementById("col_status_kunjungan").value = rec["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"] || "AKTIF";
+      document.getElementById("col_tgl_binwasdal_1").value = rec["TANGGAL BINWASDAL"] || "";
+      document.getElementById("col_nama_faskes").value = rec["NAMA FASILITAS KESEHATAN"] || "";
+      document.getElementById("col_pj").value = rec["PENANGGUNG JAWAB / KEPALA"] || "";
+      document.getElementById("col_alamat").value = rec["ALAMAT"] || "";
+      document.getElementById("col_kecamatan").value = rec["KECAMATAN"] || "";
+      document.getElementById("col_kelurahan").value = rec["KELURAHAN"] || "";
+      document.getElementById("col_telp").value = rec["TELP/HP"] || "";
+      document.getElementById("col_no_izin").value = rec["NO.IZIN"] || "";
+      document.getElementById("col_izin_berlaku").value = rec["IZIN BERLAKU S.D."] || "";
+      document.getElementById("col_tgl_binwasdal_2").value = rec["Tanggal Binwasdal"] || "";
+      document.getElementById("col_hasil_pemeriksaan").value = rec["Hasil pemeriksaan"] || "";
+
+      document.getElementById("form-heading").textContent = `Edit Data: ${rec["NAMA FASILITAS KESEHATAN"]}`;
+      document.getElementById("submit-btn-text").textContent = "Update & Auto-Save ke Spreadsheet";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function deleteRecord(id, nama) {
+      if (!isAdmin()) {
+        showToast("Fitur Hapus hanya tersedia untuk Admin. Silakan Login Admin.", true);
+        return;
+      }
+      if (!confirm(`Hapus data jejaring "${nama}"?`)) return;
+      records = records.filter(r => r["ID_DATA"] !== id);
+      saveCache();
+      renderKPI();
+      refreshWilayahUI();
+      renderCapaianMonitoring();
+      renderTable();
+      showToast("Data dihapus");
+      await pushDeleteToSpreadsheet(id);
+    }
+
+    /* ===================================================================== */
+    /* UPDATE RIWAYAT (TIDAK MENAMBAH DATA BARU PADA DATABASE)              */
+    /* ===================================================================== */
+    function openHistoryModal(id) {
+      const rec = records.find(r => String(r["ID_DATA"]) === String(id));
+      if (!rec) return;
+
+      activeHistoryRecordId = rec["ID_DATA"];
+      document.getElementById("history-faskes-subtitle").textContent =
+        `${rec["NAMA FASILITAS KESEHATAN"]} • ${rec["KELURAHAN"] || "Wilayah belum diisi"}`;
+      document.getElementById("hist-tanggal").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("hist-status").value = "";
+      document.getElementById("hist-hasil").value = "";
+
+      renderHistoryList(rec);
+      document.getElementById("history-modal").classList.remove("hidden");
+      lucide.createIcons();
+    }
+
+    function closeHistoryModal() {
+      activeHistoryRecordId = null;
+      document.getElementById("history-modal").classList.add("hidden");
+    }
+
+    function renderHistoryList(rec) {
+      const list = normalizeRecordHistory(rec);
+      document.getElementById("history-count").textContent = list.length;
+      const container = document.getElementById("history-list-container");
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="p-6 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+            Belum ada riwayat kunjungan pembinaan tercatat untuk fasyankes ini.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map((item, idx) => `
+        <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                Kunjungan #${list.length - idx}
+              </span>
+              <span class="text-xs font-bold text-slate-800">
+                ${escapeHtml(item.tanggal_pembinaan || "-")}
+              </span>
+            </div>
+            ${isAdmin() ? `
+              <button type="button" onclick="deleteHistoryItem('${escapeHtml(item.id)}')"
+                class="text-xs text-rose-600 hover:underline font-medium cursor-pointer">
+                Hapus
+              </button>
+            ` : ""}
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+            ${escapeHtml(item.hasil_pembinaan || "-")}
+          </p>
+        </div>
+      `).join("");
+    }
+
+    async function handleAddHistory(e) {
+      e.preventDefault();
+      if (!activeHistoryRecordId) return;
+
+      const idx = records.findIndex(r => String(r["ID_DATA"]) === String(activeHistoryRecordId));
+      if (idx < 0) return;
+
+      const tgl = document.getElementById("hist-tanggal").value;
+      const hasil = document.getElementById("hist-hasil").value.trim();
+      const statusBaru = document.getElementById("hist-status").value;
+
+      if (!tgl || !hasil) return;
+
+      const currentHistory = normalizeRecordHistory(records[idx]);
+      const newEntry = {
+        id: "HIST-" + Date.now(),
+        tanggal_pembinaan: tgl,
+        hasil_pembinaan: hasil
+      };
+      const updatedHistory = [newEntry, ...currentHistory];
+
+      // Mutasi langsung pada record eksisting (ID_DATA tetap sama, tidak menambah baris baru di database)
+      const updatedRec = {
+        ...records[idx],
+        "RIWAYAT_PEMBINAAN": updatedHistory,
+        "RIWAYAT_PEMBINAAN_JSON": JSON.stringify(updatedHistory),
+        "Tanggal Binwasdal": tgl,
+        "TANGGAL BINWASDAL": records[idx]["TANGGAL BINWASDAL"] || tgl,
+        "Hasil pemeriksaan": hasil
+      };
+      if (statusBaru) {
+        updatedRec["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"] = statusBaru;
+      }
+
+      records[idx] = updatedRec;
+      saveCache();
+      renderKPI();
+      refreshWilayahUI();
+      renderCapaianMonitoring();
+      renderTable();
+      renderHistoryList(updatedRec);
+
+      document.getElementById("hist-hasil").value = "";
+      document.getElementById("hist-status").value = "";
+      showToast("Riwayat pembinaan diperbarui tanpa menambah data baru di database");
+
+      await pushSaveToSpreadsheet(updatedRec);
+    }
+
+    async function deleteHistoryItem(histId) {
+      if (!isAdmin()) {
+        showToast("Hapus riwayat hanya tersedia untuk Admin", true);
+        return;
+      }
+      if (!activeHistoryRecordId) return;
+      const idx = records.findIndex(r => String(r["ID_DATA"]) === String(activeHistoryRecordId));
+      if (idx < 0) return;
+
+      const filteredHist = normalizeRecordHistory(records[idx]).filter(h => String(h.id) !== String(histId));
+      const updatedRec = {
+        ...records[idx],
+        "RIWAYAT_PEMBINAAN": filteredHist,
+        "RIWAYAT_PEMBINAAN_JSON": JSON.stringify(filteredHist)
+      };
+
+      records[idx] = updatedRec;
+      saveCache();
+      renderKPI();
+      refreshWilayahUI();
+      renderCapaianMonitoring();
+      renderTable();
+      renderHistoryList(updatedRec);
+      showToast("Item riwayat dihapus");
+
+      await pushSaveToSpreadsheet(updatedRec);
+    }
+
+    function getWilayahList() {
+      const excluded = new Set(["bali mester", "bidara cina", "cipinang besar selatan"]);
+      const fromData = records
+        .map(r => String(r["KELURAHAN"] || "").trim())
+        .filter(w => w && !excluded.has(w.toLowerCase()));
+      return [...new Set([...DEFAULT_WILAYAH, ...fromData])];
+    }
+
+    function classifyStatus(rawStatus) {
+      const s = String(rawStatus || "").trim().toUpperCase();
+      if (s === "AKTIF") return "AKTIF";
+      if (s === "TUTUP" || s === "TIDAK AKTIF" || s === "TIDAK_AKTIF") return "TIDAK_AKTIF";
+      return "BELUM_DIKUNJUNGI";
+    }
+
+    function refreshWilayahUI() {
+      const wilayahList = getWilayahList();
+      const dashSelect = document.getElementById("dashboard-wilayah-select");
+      const dbSelect = document.getElementById("filter-wilayah");
+
+      const prevDash = dashSelect.value || "ALL";
+      const prevDb = dbSelect.value || "ALL";
+
+      const opts = `<option value="ALL">Semua Wilayah</option>` +
+        wilayahList.map(w => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join("");
+
+      dashSelect.innerHTML = opts;
+      dbSelect.innerHTML = opts;
+
+      const validDash = wilayahList.includes(prevDash) ? prevDash : "ALL";
+      const validDb = wilayahList.includes(prevDb) ? prevDb : "ALL";
+
+      dashSelect.value = validDash;
+      dbSelect.value = validDb;
+
+      renderWilayahDashboard(wilayahList, validDash);
+    }
+
+    function renderWilayahDashboard(wilayahList, selectedWilayah) {
+      const statsMap = {};
+      wilayahList.forEach(w => {
+        statsMap[w] = { total: 0, aktif: 0, tutup: 0, belum: 0 };
+      });
+      const lainnya = { total: 0, aktif: 0, tutup: 0, belum: 0 };
+
+      records.forEach(r => {
+        const w = String(r["KELURAHAN"] || "").trim();
+        const st = classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]);
+        const bucket = w && statsMap[w] ? statsMap[w] : lainnya;
+        bucket.total++;
+        if (st === "AKTIF") bucket.aktif++;
+        else if (st === "TIDAK_AKTIF") bucket.tutup++;
+        else bucket.belum++;
+      });
+
+      const activeSummary = selectedWilayah === "ALL"
+        ? {
+            label: "Semua Wilayah",
+            total: records.length,
+            aktif: records.filter(r => classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]) === "AKTIF").length,
+            tutup: records.filter(r => classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]) === "TIDAK_AKTIF").length,
+            belum: records.filter(r => classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]) === "BELUM_DIKUNJUNGI").length
+          }
+        : selectedWilayah === "__LAINNYA__"
+          ? { label: "Wilayah Lain / Belum Diisi", ...lainnya }
+          : { label: selectedWilayah, ...(statsMap[selectedWilayah] || { total: 0, aktif: 0, tutup: 0, belum: 0 }) };
+
+      document.getElementById("summary-wilayah-title").textContent = activeSummary.label;
+      document.getElementById("summary-w-total").textContent = activeSummary.total;
+      document.getElementById("summary-w-aktif").textContent = activeSummary.aktif;
+      document.getElementById("summary-w-tutup").textContent = activeSummary.tutup;
+      document.getElementById("summary-w-belum").textContent = activeSummary.belum;
+
+      const grid = document.getElementById("wilayah-cards-container");
+      const cardsHtml = wilayahList.map(w => {
+        const s = statsMap[w];
+        const isSelected = selectedWilayah === w;
+        return `
+          <div onclick="handleWilayahCardClick('${escapeHtml(w)}')"
+            class="rounded-2xl border p-4 transition cursor-pointer ${
+              isSelected
+                ? "bg-teal-700 text-white border-teal-700 shadow-sm"
+                : "bg-white hover:bg-teal-50/40 text-slate-800 border-slate-200 hover:border-teal-300"
+            }">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider truncate ${isSelected ? "text-teal-100" : "text-slate-400"}">
+                Kelurahan / Wilayah
+              </span>
+              <i data-lucide="chevron-right" class="w-4 h-4 shrink-0 ${isSelected ? "text-teal-100" : "text-slate-400"}"></i>
+            </div>
+            <div class="text-sm font-extrabold truncate mt-1">${escapeHtml(w)}</div>
+            <div class="text-2xl font-extrabold mt-2 ${isSelected ? "text-white" : "text-teal-700"}">
+              ${s.total} <span class="text-xs font-medium ${isSelected ? "text-teal-100" : "text-slate-500"}">faskes</span>
+            </div>
+            <div class="mt-2.5 pt-2 border-t ${isSelected ? "border-teal-600 text-teal-50" : "border-slate-100 text-slate-500"} flex items-center justify-between text-[11px] font-medium">
+              <span>Aktif: <strong>${s.aktif}</strong></span>
+              <span>Tutup: <strong>${s.tutup}</strong></span>
+              <span>Belum: <strong>${s.belum}</strong></span>
+            </div>
+          </div>
+        `;
+      });
+
+      if (lainnya.total > 0) {
+        const isSelected = selectedWilayah === "__LAINNYA__";
+        cardsHtml.push(`
+          <div onclick="handleWilayahCardClick('__LAINNYA__')"
+            class="rounded-2xl border p-4 transition cursor-pointer ${
+              isSelected
+                ? "bg-amber-700 text-white border-amber-700 shadow-sm"
+                : "bg-amber-50/40 hover:bg-amber-50 text-slate-800 border-amber-200"
+            }">
+            <div class="text-[11px] font-bold uppercase tracking-wider truncate ${isSelected ? "text-amber-100" : "text-amber-700"}">
+              Wilayah Lain / Kosong
+            </div>
+            <div class="text-sm font-extrabold truncate mt-1">Lainnya / Belum Diisi</div>
+            <div class="text-2xl font-extrabold mt-2 ${isSelected ? "text-white" : "text-amber-700"}">
+              ${lainnya.total} <span class="text-xs font-medium">faskes</span>
+            </div>
+          </div>
+        `);
+      }
+
+      grid.innerHTML = cardsHtml.join("");
+      lucide.createIcons();
+    }
+
+    function onDashboardWilayahChange(wilayah) {
+      document.getElementById("filter-wilayah").value = wilayah;
+      renderWilayahDashboard(getWilayahList(), wilayah);
+    }
+
+    function handleWilayahCardClick(wilayah) {
+      document.getElementById("dashboard-wilayah-select").value = wilayah;
+      document.getElementById("filter-wilayah").value = wilayah;
+      renderWilayahDashboard(getWilayahList(), wilayah);
+      openDatabaseWithWilayah(wilayah);
+    }
+
+    function openDatabaseWithWilayah(wilayah) {
+      document.getElementById("filter-wilayah").value = wilayah || "ALL";
+      currentPage = 1;
+      switchMainMenu("database");
+    }
+
+    function renderKPI() {
+      let aktif = 0, tutup = 0, belum = 0;
+      records.forEach(r => {
+        const st = classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]);
+        if (st === "AKTIF") aktif++;
+        else if (st === "TIDAK_AKTIF") tutup++;
+        else belum++;
+      });
+
+      document.getElementById("kpi-total").textContent = records.length;
+      document.getElementById("kpi-aktif").textContent = aktif;
+      document.getElementById("kpi-tutup").textContent = tutup;
+      document.getElementById("kpi-belum").textContent = belum;
+      document.getElementById("count-total").textContent = records.length;
+      document.getElementById("nav-badge-count").textContent = records.length;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getStatusBadge(rawStatus) {
+      const cat = classifyStatus(rawStatus);
+      if (cat === "AKTIF") {
+        return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">AKTIF</span>`;
+      }
+      if (cat === "TIDAK_AKTIF") {
+        return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">TIDAK AKTIF</span>`;
+      }
+      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">BELUM DIKUNJUNGI</span>`;
+    }
+
+    function getFilteredRecords() {
+      const q = (document.getElementById("filter-search").value || "").toLowerCase().trim();
+      const wilFilter = document.getElementById("filter-wilayah").value;
+      const stFilter = document.getElementById("filter-status").value;
+      const knownWilayah = new Set(getWilayahList());
+
+      return records.filter(r => {
+        const w = String(r["KELURAHAN"] || "").trim();
+        if (wilFilter !== "ALL") {
+          if (wilFilter === "__LAINNYA__") {
+            if (w && knownWilayah.has(w)) return false;
+          } else if (w !== wilFilter) {
+            return false;
+          }
+        }
+
+        if (stFilter !== "ALL") {
+          const cat = classifyStatus(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"]);
+          if (cat !== stFilter) return false;
+        }
+
+        if (!q) return true;
+        return COLS.some(c => String(r[c] || "").toLowerCase().includes(q));
+      });
+    }
+
+    function onDatabaseFilterChange() {
+      currentPage = 1;
+      const wilVal = document.getElementById("filter-wilayah").value;
+      document.getElementById("dashboard-wilayah-select").value = wilVal;
+      renderWilayahDashboard(getWilayahList(), wilVal);
+      renderTable();
+    }
+
+    function resetDatabaseFilters() {
+      document.getElementById("filter-search").value = "";
+      document.getElementById("filter-wilayah").value = "ALL";
+      document.getElementById("filter-status").value = "ALL";
+      document.getElementById("dashboard-wilayah-select").value = "ALL";
+      currentPage = 1;
+      renderWilayahDashboard(getWilayahList(), "ALL");
+      renderTable();
+    }
+
+    function goToPage(p) {
+      currentPage = p;
+      renderTable();
+    }
+
+    function renderPagination(totalItems) {
+      const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      document.getElementById("pagination-info").textContent =
+        `Halaman ${currentPage} dari ${totalPages} (${PAGE_SIZE} data / halaman)`;
+
+      const btnBox = document.getElementById("pagination-buttons");
+      if (totalItems <= PAGE_SIZE) {
+        btnBox.innerHTML = `<span class="px-3 py-1 rounded-lg bg-white border border-slate-200 text-slate-500">1 Halaman</span>`;
+        return;
+      }
+
+      let html = `
+        <button type="button" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? "disabled" : ""}
+          class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+          Sebelumnya
+        </button>
+      `;
+
+      for (let p = 1; p <= totalPages; p++) {
+        const active = p === currentPage
+          ? "bg-teal-700 text-white border-teal-700"
+          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100";
+        html += `
+          <button type="button" onclick="goToPage(${p})"
+            class="min-w-[34px] px-2.5 py-1.5 rounded-lg border font-semibold transition cursor-pointer ${active}">
+            ${p}
+          </button>
+        `;
+      }
+
+      html += `
+        <button type="button" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? "disabled" : ""}
+          class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+          Berikutnya
+        </button>
+      `;
+
+      btnBox.innerHTML = html;
+    }
+
+    function renderTable() {
+      const filtered = getFilteredRecords();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const end = Math.min(start + PAGE_SIZE, filtered.length);
+      const pageItems = filtered.slice(start, end);
+
+      document.getElementById("count-visible").textContent = filtered.length;
+      document.getElementById("count-page-range").textContent = filtered.length ? `${start + 1}–${end}` : "0";
+
+      const tbody = document.getElementById("table-body");
+      if (!pageItems.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="16" class="py-10 px-4 text-center text-slate-400">
+              Tidak ada data jejaring yang sesuai dengan filter.
+            </td>
+          </tr>
+        `;
+        renderPagination(0);
+        return;
+      }
+
+      const adminMode = isAdmin();
+
+      tbody.innerHTML = pageItems.map((r, i) => {
+        const no = start + i + 1;
+        const histCount = normalizeRecordHistory(r).length;
+        return `
+          <tr class="hover:bg-slate-50/90 transition">
+            <td class="py-3 px-3 text-center text-slate-500 font-medium">${no}</td>
+            <td class="py-3 px-3 font-medium text-slate-800">${escapeHtml(r["FASILITAS KESEHATAN YANG DILAKUKAN BINWASDAL"])}</td>
+            <td class="py-3 px-3 text-slate-600">${escapeHtml(r["BULAN MASUK"] || "-")}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${getStatusBadge(r["AKTIF / TUTUP / BELUM DILAKUKAN KUNJUNGAN"])}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-600">${escapeHtml(r["TANGGAL BINWASDAL"] || "-")}</td>
+            <td class="py-3 px-3 font-bold text-slate-900">${escapeHtml(r["NAMA FASILITAS KESEHATAN"])}</td>
+            <td class="py-3 px-3 text-slate-700">${escapeHtml(r["PENANGGUNG JAWAB / KEPALA"] || "-")}</td>
+            <td class="py-3 px-3 text-slate-600 max-w-xs">${escapeHtml(r["ALAMAT"] || "-")}</td>
+            <td class="py-3 px-3 text-slate-600">${escapeHtml(r["KECAMATAN"] || "-")}</td>
+            <td class="py-3 px-3 text-slate-600">${escapeHtml(r["KELURAHAN"] || "-")}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-600">${escapeHtml(r["TELP/HP"] || "-")}</td>
+            <td class="py-3 px-3 text-slate-700 font-medium">${escapeHtml(r["NO.IZIN"] || "-")}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-700">${escapeHtml(r["IZIN BERLAKU S.D."] || "-")}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-600">${escapeHtml(r["Tanggal Binwasdal"] || "-")}</td>
+            <td class="py-3 px-3 text-slate-700 max-w-xs">${escapeHtml(r["Hasil pemeriksaan"] || "-")}</td>
+            <td class="py-3 px-3 text-center whitespace-nowrap sticky right-0 bg-white border-l border-slate-100">
+              <button type="button" onclick="openHistoryModal('${escapeHtml(r["ID_DATA"])}')"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition cursor-pointer mr-1"
+                title="Update Riwayat Kunjungan Pembinaan">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+                <span>Riwayat (${histCount})</span>
+              </button>
+              <button type="button" onclick="editRecord('${escapeHtml(r["ID_DATA"])}')"
+                class="p-1.5 rounded-lg text-sky-700 hover:bg-sky-50 transition cursor-pointer" title="Edit Data">
+                <i data-lucide="pencil" class="w-4 h-4 inline"></i>
+              </button>
+              ${adminMode ? `
+                <button type="button" onclick="deleteRecord('${escapeHtml(r["ID_DATA"])}', '${escapeHtml(r["NAMA FASILITAS KESEHATAN"])}')"
+                  class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Data (Admin)">
+                  <i data-lucide="trash-2" class="w-4 h-4 inline"></i>
+                </button>
+              ` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      renderPagination(filtered.length);
+      lucide.createIcons();
+    }
+
+    function triggerImportExcel() {
+      if (!isAdmin()) {
+        showToast("Fitur Import hanya tersedia untuk Admin", true);
+        return;
+      }
+      document.getElementById("excel-input").click();
+    }
+
+    async function handleImportExcel(e) {
+      if (!isAdmin()) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function (evt) {
+        const wb = XLSX.read(evt.target.result, { type: "binary" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+        if (!rows.length) {
+          showToast("File Excel kosong", true);
+          return;
+        }
+
+        const imported = rows.map((row, idx) => {
+          const item = {
+            "ID_DATA": "IMP-" + Date.now() + "-" + idx,
+            "RIWAYAT_PEMBINAAN": []
+          };
+          COLS.forEach(c => {
+            const matchedKey = Object.keys(row).find(k => k.trim().toLowerCase() === c.trim().toLowerCase());
+            item[c] = matchedKey ? String(row[matchedKey]).trim() : "";
+          });
+          return item;
+        });
+
+        records = [...imported, ...records];
+        currentPage = 1;
+        saveCache();
+        renderKPI();
+        refreshWilayahUI();
+        renderCapaianMonitoring();
+        renderTable();
+        showToast(`${imported.length} baris diimpor!`);
+
+        const url = getGasUrl();
+        if (url) {
+          try {
+            updateStatusUI("Menyinkronkan hasil import ke Google Spreadsheet...");
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "bulk_import", records: imported })
+            });
+            const data = await res.json();
+            if (data.success) {
+              updateStatusUI("Hasil import tersimpan ke Google Spreadsheet", data.spreadsheetUrl);
+              showToast("Semua data import tersimpan di Spreadsheet!");
+            }
+          } catch (err) {
+            showToast("Gagal sync import ke Sheet: " + err.message, true);
+          }
+        }
+      };
+      reader.readAsBinaryString(file);
+      e.target.value = "";
+    }
+
+    function exportToExcel() {
+      if (!isAdmin()) {
+        showToast("Fitur Export hanya tersedia untuk Admin", true);
+        return;
+      }
+      if (!records.length) {
+        showToast("Belum ada data untuk di-export", true);
+        return;
+      }
+      const cleanExport = records.map(r => {
+        const obj = {};
+        COLS.forEach(c => { obj[c] = r[c] || ""; });
+        return obj;
+      });
+      const ws = XLSX.utils.json_to_sheet(cleanExport, { header: COLS });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Data_Jejaring");
+      XLSX.writeFile(wb, `Data_Jejaring_Fasyankes_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    (async function init() {
+      const savedRole = sessionStorage.getItem(STORAGE_ROLE_KEY);
+      if (savedRole === "ADMIN") currentRole = "ADMIN";
+
+      const savedTarget = parseInt(localStorage.getItem(STORAGE_TARGET_KEY) || "0", 10);
+      targetFaskesCount = Number.isNaN(savedTarget) ? 0 : Math.max(0, savedTarget);
+      document.getElementById("target-faskes-input").value = targetFaskesCount > 0 ? targetFaskesCount : "";
+
+      try {
+        const cached = JSON.parse(localStorage.getItem(STORAGE_CACHE_KEY) || "[]");
+        if (Array.isArray(cached)) {
+          records = cached.map(r => ({ ...r, RIWAYAT_PEMBINAAN: normalizeRecordHistory(r) }));
+        }
+      } catch (_) {}
+
+      updateRoleUI();
+      renderKPI();
+      refreshWilayahUI();
+      renderCapaianMonitoring();
+      renderTable();
+      updateStatusUI();
+      lucide.createIcons();
+
+      if (getGasUrl()) {
+        await loadFromSpreadsheet();
+      }
+    })();
+  </script>
+</body>
+</html>
